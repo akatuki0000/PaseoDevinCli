@@ -24,7 +24,7 @@
 ## 手順4の要点
 - 他のプラグインは `~/.paseo-devin-cli/state.json` を読むだけ。無い場合は公式の標準位置の最新版を使う。Desktop 同梱版は探さない。
 - 古い版の自動削除は、DAB の `dab.json` が固定している版を残す(設定を読めない時は何も削除しない)。
-- sidebar-enhanced は会話の版に自動で合わせるため、個別の版選択は設けていない。ソースは `PaseoSidebarEnhanced`、公開用は同 `.publish`(両方に同じ変更を反映、公開用は dca65f4)。
+- sidebar-enhanced は会話の版に自動で合わせるため、個別の版選択は設けていない。ソースは `PaseoSidebarEnhanced`、公開用は同 `.publish`(両方に同じ変更を反映、公開用は dd39bd6)。
 - Desktop のフォルダー同期と使用量の保存値は、`devin.exe` ではなくデータの読み取りなので残した。
 
 ## 未確認
@@ -49,7 +49,7 @@
 ## Codemap(2026-12-26)
 - `devin acp --agent-type codemap` を `devin-cli-codemap` として追加。モデル設定がなく Devin が選ぶため、一覧には名前だけの 1 件を出す。モデル設定が現れたら通常のエージェントとみなしてエラーにする。
 - 本番(NEXT 3000.18.1013)で会話と、閉じた後の再開に成功。
-- sidebar-enhanced は対応プロバイダを名前で列挙しており、`devin-cli-codemap` は未対応。
+- sidebar-enhanced は対応プロバイダを名前で列挙している。`devin-cli-codemap` は alpha.48(dd39bd6)で対応し、本番も更新済み。
 
 ## 次の作業
 - 予定なし。CLI を更新した後は、DAB の画面の「更新を実行」で再認定する。
