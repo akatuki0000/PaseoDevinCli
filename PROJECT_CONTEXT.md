@@ -1,5 +1,5 @@
 # PROJECT_CONTEXT — Paseo Devin CLI
-更新: 2026-12-26 / **現在: 手順1〜5が完了。本番の `devin-cli`・DAB・paseo-sidebar-enhanced は、すべて標準位置の Devin CLI(NEXT 3000.18.1002)を使う**
+更新: 2026-12-26 / **現在: 手順1〜5が完了。本番の `devin-cli`・DAB・paseo-sidebar-enhanced は、すべて標準位置の Devin CLI(NEXT 3000.18.1013)を使う**
 
 ## 確定方針
 - 開発時は無印で試し、一通り完成後に NEXT で最終確認する(ユーザー指示)。普段使うのは NEXT。
@@ -42,8 +42,9 @@
 - 本番の `devin-cli`・DAB・paseo-sidebar-enhanced は標準位置の CLI(NEXT 3000.18.1002)を使用。DAB は再認定に合格し、新しい会話で役割の到達を確認。
 - 手動登録していた `devin-acp` は、過去の会話用に起動先だけを CLI に変えて残した。Desktop 同梱版で作った会話の再開を確認。
 - 注意: 入口の `devin-next.exe` を直接使う会話を開いたまま CLI を 2 回続けて更新すると、`devin-next.exe.old` が使用中で 2 回目が失敗する。その会話を閉じれば更新できる。
+- CLI を 3000.18.1002 → 3000.18.1013 に更新後、DAB の再認定に合格(約 45 秒)。1002 で作った DAB の会話を 1013 で文脈ごと再開できた。
 - DAB のプラグインを更新すると、開いている DAB の会話がすべて閉じる(Paseo の仕様)。
 - 導入先の PC に固有の記録(場所、バックアップ、戻し方)は `PROJECT_CONTEXT.local.md`(Git 対象外)に置く。
 
 ## 次の作業
-1. 次の NEXT 版が出たら、更新、DAB の再認定、版をまたぐ会話の再開を確認する
+- 予定なし。CLI を更新した後は、DAB の画面の「更新を実行」で再認定する。
