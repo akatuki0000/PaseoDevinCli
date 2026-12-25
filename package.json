@@ -1,0 +1,19 @@
+{
+  "name": "paseo-plugin-devin-cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Installs, updates and rolls back the Devin CLI and registers it as a Paseo provider.",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "node --test tests/*.test.ts"
+  },
+  "devDependencies": {
+    "@getpaseo/plugin": "0.22.1",
+    "@tanstack/react-query": "5.108.9",
+    "@types/node": "24.19.5",
+    "@types/react": "18.3.33",
+    "typescript": "5.9.3",
+    "zod": "4.6.7"
+  }
+}

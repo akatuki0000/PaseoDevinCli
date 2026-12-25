@@ -1,0 +1,4 @@
+node_modules/
+.artifacts/
+*.tgz
+PROJECT_CONTEXT.local.md

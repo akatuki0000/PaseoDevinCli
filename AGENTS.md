@@ -1,0 +1,14 @@
+# AGENTS.md — Paseo Devin CLI
+- 日本語で報告。現在地は PROJECT_CONTEXT.md、設計は docs/DESIGN.md。PC 固有の記録は PROJECT_CONTEXT.local.md(Git 対象外)に置き、公開する文書に個人のパスや名前を書かない。
+- 目的: Devin CLI(NEXT / 無印)の取得・更新・復元・ログインと、Paseo プロバイダ `devin-cli`(通常)と `devin-cli-swe-check`(レビュー専用)の登録。
+- 検証: `npm run typecheck`、`npm test`。Node の type stripping で動かすため enum と parameter property は使わない。
+- 構成: `server/paths`(公式の配置)、`install`(取得と検証)、`database`(会話 DB の互換性)、`state`(共有状態)、`manager`(操作の統括)、`provider`(プロバイダ 2 種)、`router`(会話ごとに使う CLI を選ぶ)、`swe-check`(モデルの絞り込みと照合)、`catalog`(CLI ごとのモデル一覧と料金)、`models`・`fusion`・`cost`(取り込んだ整理・変換・計算)、`usage`(会話 DB の差分読みと費用の付加)、`client/settings`(設定画面)、`client/model-picker`(モデル選択画面)。
+- 実物の CLI での試験: `node tests/real-cli.mjs <旧版>`。隔離 Paseo(ポート 6790)での試験: `node tests/paseo-e2e.mjs`。
+- 隔離用の環境変数: `PASEO_DEVIN_CLI_BASE`(%LOCALAPPDATA% の代わり)、`PASEO_DEVIN_CLI_STATE_DIR`、`DEVIN_SESSIONS_DIR`(CLI 公式)。APPDATA の差し替えは CLI に効かない。
+- Paseo の CLI は Windows では同梱の `%ProgramFiles%\Paseo\resources\bin\paseo.cmd` を使う。`Paseo.exe` では daemon を起動できない。全コマンドに `--home` を付ける。
+- Paseo はプロバイダごとに接続を 1 本だけ作り、使い回す。CLI の選択は接続時ではなく `router` で会話ごとに行う。
+- Devin は未知のモデル名でもエラーにせず別のモデルで起動する。SWE-check は設定せず、実際のモデルを照合する。
+- `paseo-plugin-devin`(MIT)由来のファイルは先頭に出典を書き、THIRD_PARTY_NOTICES.md を保つ。
+- 会話 DB は 1 会話で GB 単位になる。全件の一括読みはメモリ不足で落ちるため、`usage` の分割読みと差分読みを崩さない。
+- モデル一覧の作り方を変えたら `server/provider.ts` の `CATALOG_FORMAT` を上げる。Paseo が一覧をディスクに保存しており、古い一覧が残るため。
+- 制約: Desktop 同梱版は参照も変更もしない。実際の会話 DB は読み取り専用でのみ開く。取得・更新・復元・ログインはユーザー操作でのみ始める。認証の出力(個人情報)を画面やログに出さない。
