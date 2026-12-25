@@ -2,6 +2,7 @@
   "name": "paseo-plugin-devin-cli",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Installs, updates and rolls back the Devin CLI and registers it as a Paseo provider.",
   "scripts": {

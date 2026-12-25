@@ -19,5 +19,8 @@ $cli = Join-Path $env:ProgramFiles 'Paseo\resources\bin\paseo.cmd'
 - 会話 DB は読み取り専用で開き、費用の計算と、旧版へ戻せるかの判定に使います。
 - 認証情報は扱いません。ログインは CLI がブラウザーで行います。
 
+## ライセンス
+MIT License。[LICENSE](LICENSE) を参照してください。
+
 ## 第三者ソフトウェア
 [paseo-plugin-devin](https://github.com/edynasty/paseo-plugin-devin)(MIT)のコードを含みます。詳細は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) を参照してください。
