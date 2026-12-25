@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ProviderConnection, ProviderEvent, ProviderInput } from '@getpaseo/plugin/server/provider';
+import { codemapTransformer, withCodemap } from '../server/codemap.ts';
 import { connectRouted, pinnedChannel, type Target } from '../server/router.ts';
 import { sweCheckTransformer, withSweCheck } from '../server/swe-check.ts';
 import type { ChannelId } from '../shared/contract.ts';
@@ -68,4 +69,14 @@ test('SWE-check shows one model and refuses when Devin runs another', async () =
   assert.equal(await set('swe-check', 'swe-check'), 'handled'); await assert.rejects(set('swe-check', 'swe-2-high'), /swe-2-high/); await assert.rejects(set('a', 'swe-check'), /SWE-check だけ/);
   assert.equal(await sweCheckTransformer.configure!({ target: 'mode', value: 'ask' }, at('swe-check')), 'pass');
   const i = withSweCheck(open('a')); assert.ok(i.type === 'session.open'); assert.equal(i.config.model, 'swe-check');
+});
+test('Codemap shows one entry and refuses when Devin runs its ordinary agent', async () => {
+  const at = (settings: Record<string, string>) => ({ sessionId: 's', request: async () => null, config: { read: async () => settings, set: async () => {} }, catalog: () => ({ models: [], modes: [] }), apply: async () => {} });
+  const none = { models: [], modes: [{ id: 'ask', label: 'Ask' }] }; const own = at({ mode: 'ask' }); const ordinary = at({ mode: 'ask', model: 'swe-2-high' });
+  const found = await codemapTransformer.discover!(none, own); assert.deepEqual(found.models.map((m) => m.id), ['codemap']); assert.equal(found.defaultModel, 'codemap'); assert.equal(found.modes.length, 1);
+  await assert.rejects(async () => codemapTransformer.discover!(none, ordinary), /通常のエージェント/);
+  const set = (value: string, c: ReturnType<typeof at>) => codemapTransformer.configure!({ target: 'model', value }, c);
+  assert.equal(await set('codemap', own), 'handled'); await assert.rejects(set('codemap', ordinary), /通常のエージェント/); await assert.rejects(set('a', own), /Codemap だけ/);
+  assert.equal(await codemapTransformer.configure!({ target: 'mode', value: 'ask' }, own), 'pass');
+  const i = withCodemap(open('a')); assert.ok(i.type === 'session.open'); assert.equal(i.config.model, 'codemap');
 });

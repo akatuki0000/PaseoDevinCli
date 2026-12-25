@@ -1,7 +1,8 @@
 import { runAcpProvider, type AcpTransformer } from '@getpaseo/plugin/server/acp';
-import type { ProviderConnection, ProviderConnectRequest, ProviderInstallation, ProviderLaunch, ProviderRegistration } from '@getpaseo/plugin/server/provider';
+import type { ProviderConnection, ProviderConnectRequest, ProviderInput, ProviderInstallation, ProviderLaunch, ProviderRegistration } from '@getpaseo/plugin/server/provider';
 import { DEVIN_PROVIDER_ID } from '../shared/catalog.ts';
 import { createCatalog, listCliModels, type Catalog } from './catalog.ts';
+import { CODEMAP, codemapTransformer, withCodemap } from './codemap.ts';
 import { createDevinTransformer } from './fusion.ts';
 import { cliEnv, compareVersions, databasePath } from './paths.ts';
 import { connectRouted, type Target } from './router.ts';
@@ -11,13 +12,16 @@ import { withUsage } from './usage.ts';
 import type { Manager } from './manager.ts';
 
 export const SWE_CHECK_PROVIDER_ID = 'devin-cli-swe-check';
+export const CODEMAP_PROVIDER_ID = 'devin-cli-codemap';
 /** Paseo keeps the model list on disk. Raise this when the list is built differently. */
 const CATALOG_FORMAT = 'families-1';
 const NOT_INSTALLED = 'Devin CLI がありません。設定 > プラグイン > Devin CLI から取得してください';
 // In-process: a background daemon of the old version would otherwise keep serving new sessions after an update.
 const ARGS = ['acp', '--process-model', 'in-process'];
 
-type Variant = { id: string; label: string; description: string; args: string[]; sweCheck?: boolean };
+/** One of Devin's dedicated agents, shown with a single model. */
+type Only = { transformer: AcpTransformer; prepare: (input: ProviderInput) => ProviderInput };
+type Variant = { id: string; label: string; description: string; args: string[]; only?: Only };
 const later = (ms: number) => new Promise<void>((r) => { setTimeout(r, ms).unref(); });
 
 function create(manager: Manager, v: Variant, catalogs: (exe: string) => Catalog, note: (line: string) => void): ProviderRegistration {
@@ -30,9 +34,9 @@ function create(manager: Manager, v: Variant, catalogs: (exe: string) => Catalog
   const { command: _placeholder, ...rest } = acp;
   // Each version has its own model list, and each channel its own database.
   const open = (request: ProviderConnectRequest) => async (t: Target): Promise<ProviderConnection> => {
-    const catalog = catalogs(t.exe); const fusion = v.sweCheck ? null : createDevinTransformer(catalog);
+    const catalog = catalogs(t.exe); const fusion = v.only ? null : createDevinTransformer(catalog);
     const [connection] = await Promise.all([
-      acpFor([fusion ?? sweCheckTransformer]).connect({ ...request, launch: launch(t.exe) }),
+      acpFor([fusion ?? v.only!.transformer]).connect({ ...request, launch: launch(t.exe) }),
       Promise.race([catalog.load().catch((e: Error) => note(e.message)), later(5000)]),
     ]);
     return withUsage(connection, request.capabilities.includes('session.metrics'), { file: databasePath(t.channel), pricing: catalog.pricing, note, onClosed: (id) => fusion?.forget(id) });
@@ -43,7 +47,7 @@ function create(manager: Manager, v: Variant, catalogs: (exe: string) => Catalog
     getCatalogCacheKey: async (options) => { const exe = manager.activeExe(); const key = exe && await acp.getCatalogCacheKey?.({ ...options, launch: launch(exe) }); return key ? `${CATALOG_FORMAT}:${key}` : undefined; },
     connect: async (request) => {
       const c = await connectRouted({ selected: () => readState().channel, exe: manager.exeOf, connect: open(request), notInstalled: NOT_INSTALLED });
-      return v.sweCheck ? { ...c, send: (input) => c.send(withSweCheck(input)) } : c;
+      const { only } = v; return only ? { ...c, send: (input) => c.send(only.prepare(input)) } : c;
     },
   };
 }
@@ -68,7 +72,8 @@ export function createProviders(manager: Manager, note: (line: string) => void =
   return {
     registrations: [
       { ...create(manager, { id: DEVIN_PROVIDER_ID, label: 'Devin (CLI)', description: 'Devin CLI over ACP', args: ARGS }, catalogs, note), installation: installation(manager) },
-      create(manager, { id: SWE_CHECK_PROVIDER_ID, label: 'Devin SWE-check', description: "Devin's code review agent", args: [...ARGS, '--agent-type', 'review', '--model', SWE_CHECK], sweCheck: true }, catalogs, note),
+      create(manager, { id: SWE_CHECK_PROVIDER_ID, label: 'Devin SWE-check', description: "Devin's code review agent", args: [...ARGS, '--agent-type', 'review', '--model', SWE_CHECK], only: { transformer: sweCheckTransformer, prepare: withSweCheck } }, catalogs, note),
+      create(manager, { id: CODEMAP_PROVIDER_ID, label: 'Devin Codemap', description: "Devin's code map agent", args: [...ARGS, '--agent-type', CODEMAP], only: { transformer: codemapTransformer, prepare: withCodemap } }, catalogs, note),
     ] satisfies ProviderRegistration[],
     /** For the model picker: the version that a new conversation would use. */
     catalog(refresh?: boolean) { const exe = manager.activeExe(); if (!exe) throw new Error(NOT_INSTALLED); return catalogs(exe).ui(refresh); },
