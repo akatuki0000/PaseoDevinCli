@@ -31,7 +31,7 @@ function create(manager: Manager, v: Variant, catalogs: (exe: string) => Catalog
   const acp = acpFor([]);
   const launch = (exe: string): ProviderLaunch => ({ command: exe, args: [...v.args], env: Object.fromEntries(Object.entries(cliEnv()).filter((e): e is [string, string] => typeof e[1] === 'string')) });
   // The executable changes with every update, so no fixed `command` is declared; the router chooses it for each conversation.
-  const { command: _placeholder, ...rest } = acp;
+  const { command: _placeholder, instance: _instance, ...rest } = acp;
   // Each version has its own model list, and each channel its own database.
   const open = (request: ProviderConnectRequest) => async (t: Target): Promise<ProviderConnection> => {
     const catalog = catalogs(t.exe); const fusion = v.only ? null : createDevinTransformer(catalog);

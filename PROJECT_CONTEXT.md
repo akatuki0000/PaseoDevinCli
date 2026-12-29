@@ -1,5 +1,5 @@
 # PROJECT_CONTEXT — Paseo Devin CLI
-更新: 2026-12-26 / **現在: 手順1〜5が完了。本番の `devin-cli`・DAB・paseo-sidebar-enhanced は、すべて標準位置の Devin CLI(NEXT 3000.18.1013)を使う**
+更新: 2026-12-29 / **現在: 手順1〜5が完了。本番の `devin-cli`・DAB・paseo-sidebar-enhanced は、すべて標準位置の Devin CLI(NEXT 3000.18.1013)を使う**
 
 ## 確定方針
 - 開発時は無印で試し、一通り完成後に NEXT で最終確認する(ユーザー指示)。普段使うのは NEXT。
@@ -26,6 +26,10 @@
 - 古い版の自動削除は、DAB の `dab.json` が固定している版を残す(設定を読めない時は何も削除しない)。
 - sidebar-enhanced は会話の版に自動で合わせるため、個別の版選択は設けていない。ソースは `PaseoSidebarEnhanced`、公開用は同 `.publish`(両方に同じ変更を反映、公開用は dd39bd6)。
 - Desktop のフォルダー同期と使用量の保存値は、`devin.exe` ではなくデータの読み取りなので残した。
+
+## Paseo 0.23.0 対応(2026-12-29)
+- 要件を `>=0.22.0 <0.24.0`、SDK を 0.23.0 に更新。0.23.0 の `ProviderRegistration` は `instance` を持つ場合に `command` を必須とするため、`command` と一緒に `instance` も外す。
+- 検証: typecheck 0、`npm test` 37/37。隔離 Paseo 0.23.0 と実物の NEXT 3000.18.1013(会話 DB は隔離、推論なし)で、3 プロバイダとも利用可能、モデル一覧の取得に成功。会話の送受信は 0.23.0 では未確認。
 
 ## 未確認
 - ログインボタンからのブラウザー認証(本人の操作が必要)。無印での会話。
