@@ -211,13 +211,16 @@ export function buildPricingIndex(cliModels: DevinCliModelsOutput | null): Model
   return { byUid, byRootSpeed, labelByUid, labelByRoot };
 }
 
+/** Devin's own helper calls (history compaction and summaries), not a model the user chose. */
+const isInternalModel = (uid: string) => /^(compactor|summarizer)$/i.test(uid.trim());
+
 export function resolveModelPricing(
   index: ModelPricingIndex,
   modelUid: string,
   preferredSpeed?: string,
 ): ModelTokenPricing | null {
   const uid = modelUid.trim();
-  if (!uid || uid.toLowerCase() === "compactor") return null;
+  if (!uid || isInternalModel(uid)) return null;
 
   const normalizedSpeed =
     preferredSpeed === "fast" || preferredSpeed === "ultrafast" ? preferredSpeed : "standard";
@@ -257,8 +260,8 @@ export function resolveModelDisplayGroup(
 ): { key: string; label: string } {
   const uid = modelUid.trim();
   if (!uid) return { key: "unknown", label: "Unknown" };
-  if (uid.toLowerCase() === "compactor") {
-    return { key: "compactor", label: "Compactor" };
+  if (isInternalModel(uid)) {
+    return { key: uid.toLowerCase(), label: uid.toLowerCase() === "compactor" ? "Compactor" : "Summarizer" };
   }
   if (uid.startsWith("fusion-")) {
     const parsed = parseFusionNativeModelId(uid);
@@ -432,7 +435,7 @@ export function buildSessionMetrics(snapshot: SessionCostSnapshot): ProviderMetr
     });
   }
 
-  const visibleModels = snapshot.byModel.filter((m) => m.modelKey !== "compactor");
+  const visibleModels = snapshot.byModel.filter((m) => !isInternalModel(m.modelKey));
   if (visibleModels.length > 1) {
     for (const model of visibleModels.slice(0, 3)) {
       const modelTokens = model.inputTokens + model.cachedInputTokens + model.outputTokens;

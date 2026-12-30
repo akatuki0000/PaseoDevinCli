@@ -28,3 +28,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## 同じ作者の別プロジェクトから移したコード(MIT)
+- Devin ACP Bridge (https://github.com/akatuki0000/DevinACPBridge): `server/dab/`、`shared/dab.ts`、`client/dab-ui.tsx` と `tests/bridge-*.test.ts`、`tests/mock-agent.mjs`。取り込み直しは `scripts/sync-dab.mjs`。
+- paseo-sidebar-enhanced: `server/quota/`、`shared/quota.ts`。

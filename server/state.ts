@@ -17,6 +17,8 @@ const channelState = z.object({
 const stateSchema = z.object({
   schema: z.literal(1).default(1),
   channel: channelId.default('next'),
+  /** Asking Devin for the remaining quota sends the CLI's login key to Devin, so it is off until the user turns it on. */
+  quota: z.boolean().default(false),
   channels: z.object({ next: channelState.prefault({}), stable: channelState.prefault({}) }).prefault({}),
 });
 export type State = z.infer<typeof stateSchema>;

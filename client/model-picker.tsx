@@ -328,7 +328,7 @@ export function DevinModelPickerItem({ theme, layout }: PluginComposerItemProps)
   const composer = useComposer();
   const fetchCatalog = useRpc(devinCatalogRpc);
   const toast = useToast();
-  const isDevin = composer.agent.provider === DEVIN_PROVIDER_ID;
+  const isDevin = composer.agent.provider === DEVIN_PROVIDER_ID || composer.agent.provider === "devin-dab";
 
   const [open, setOpen] = useState(false);
   const [applying, setApplying] = useState(false);

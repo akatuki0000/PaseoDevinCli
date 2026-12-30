@@ -1,4 +1,4 @@
-// Adapted from server/models.ts of paseo-plugin-devin (MIT, Copyright (c) 2026 edynasty), commit 506c793. See THIRD_PARTY_NOTICES.md.
+// Adapted from paseo-plugin-devin v0.2.2 (MIT, Copyright (c) 2026 edynasty); see plugin/THIRD_PARTY_NOTICES.md. Changes are marked "DAB:".
 import type { ProviderModel, ProviderThinkingOption } from "@getpaseo/plugin/server/provider";
 import { z } from "zod";
 import {
@@ -43,6 +43,8 @@ const SPEED_LABELS: Readonly<Record<string, string>> = {
 };
 
 const RECOMMENDED_LIMIT = 14;
+/** DAB: shown in Paseo's own model list, which does not know the speed chosen for a new agent. */
+export const FREE_MARK = " · 🟢 FREE(標準速度)";
 
 export const devinCliVariantSchema = z.object({
   model_uid: z.string(),
@@ -84,6 +86,9 @@ export interface ParsedFusionNativeId {
 
 export interface DevinCatalogIndex {
   readonly uiCatalog: DevinUiCatalog;
+  readonly acpModels: readonly AcpModelOption[];
+  readonly acpDefaultModel?: string;
+  readonly cliModels: DevinCliModelsOutput | null;
   readonly paseoModels: readonly ProviderModel[];
   readonly defaultModelId?: string;
   readonly defaultThinkingOptionId?: string;
@@ -270,16 +275,37 @@ function parseFusionAcpName(acpName: string): { leadLabel?: string; sidekickLabe
   };
 }
 
+export function isFreeTier(tier?: string): boolean {
+  return tier?.trim().toLowerCase() === "free";
+}
+
+/** DAB: "$2 / $10 per 1M" (input / output) from Devin's cost summary. */
+export function shortPrice(summary?: string): string | undefined {
+  const rate = (name: string) => summary?.split("·").map((x) => new RegExp(`^\\s*(\\$[\\d.]+)\\s*/\\s*1M\\s+${name}`, "i").exec(x)?.[1]).find(Boolean);
+  const i = rate("input"), o = rate("output");
+  return i && o ? `${i} / ${o} per 1M` : undefined;
+}
+
+/** DAB: how Paseo's own list shows the active model while a higher speed is selected. */
+export function atHigherSpeed(model: DevinSingleModel): { label: string; description: string } {
+  if (isFreeTier(model.fastCostTier)) return { label: `${model.label} · FREE`, description: "FREE" };
+  const price = shortPrice(model.fastCostSummary) ?? model.fastCostTier ?? "料金不明";
+  return { label: isFreeTier(model.costTier) ? `${model.label} · 有料の速度` : model.label, description: `${price} (選択中の速度)` };
+}
+
+// DAB: the price comes first in Paseo's own model list too
 function formatSingleDescription(model: {
   description?: string;
   costTier?: string;
+  standardCostSummary?: string;
   maxContextTokens?: number;
 }): string | undefined {
-  if (model.description) return model.description;
   const parts: string[] = [];
-  if (model.costTier) parts.push(model.costTier);
+  if (isFreeTier(model.costTier)) parts.push("FREE(標準速度)");
+  else { const price = shortPrice(model.standardCostSummary); if (price) parts.push(price); if (model.costTier) parts.push(model.costTier); }
   const ctx = formatContextWindow(model.maxContextTokens);
   if (ctx) parts.push(`${ctx} context`);
+  if (model.description) parts.push(model.description);
   return parts.length > 0 ? parts.join(" · ") : undefined;
 }
 
@@ -351,24 +377,28 @@ export function buildDevinCatalogIndex(input: {
     let fastCostTier: string | undefined;
     let standardCostSummary = cliMatch?.variant.cost_summary;
     let fastCostSummary: string | undefined;
+    let fastFrom: string | undefined;
+    let standardBilled = false, fastBilled = false;
     let hasBareUnlabeledVariant = false;
 
     if (cliMatch) {
       for (const variant of cliMatch.family.variants) {
         const candidate = parseNonFusionTrack(variant.model_uid);
         if (candidate.trackKey !== track.trackKey) continue;
-        speedsSet.add(candidate.speed);
-        if (candidate.speed === "standard") {
-          if (!standardCostTier && variant.cost_tier) standardCostTier = variant.cost_tier;
+        if (track.speed === "standard") speedsSet.add(candidate.speed);   // DAB: "... Priority" entries are paid models of their own without a speed switch
+        if (candidate.speed === track.speed) {
+          if (!isFreeTier(variant.cost_tier) && !standardBilled) { standardBilled = true; if (isFreeTier(standardCostTier)) { standardCostTier = undefined; standardCostSummary = undefined; } }   // DAB: "Free" only if every effort is
+          if (!standardCostTier && variant.cost_tier && !(standardBilled && isFreeTier(variant.cost_tier))) standardCostTier = variant.cost_tier;
           if (!standardCostSummary && variant.cost_summary) {
             standardCostSummary = variant.cost_summary;
           }
         }
-        if (candidate.speed !== "standard") {
-          if (!fastCostTier && variant.cost_tier) fastCostTier = variant.cost_tier;
-          if (!fastCostSummary && variant.cost_summary) {
-            fastCostSummary = variant.cost_summary;
-          }
+        if (track.speed === "standard" && candidate.speed !== "standard" && (candidate.speed === "ultrafast" || fastFrom !== "ultrafast")) {   // DAB: price of the speed that is offered (Ultrafast wins over Priority)
+          if (candidate.speed !== fastFrom) { fastFrom = candidate.speed; fastCostTier = undefined; fastCostSummary = undefined; fastBilled = false; }
+          if (!isFreeTier(variant.cost_tier) && isFreeTier(fastCostTier)) fastCostTier = undefined;
+          if (!fastCostTier && !(fastBilled && isFreeTier(variant.cost_tier))) fastCostTier = variant.cost_tier;
+          if (!isFreeTier(variant.cost_tier)) fastBilled = true;
+          fastCostSummary ??= variant.cost_summary;
         }
         if (candidate.effort) {
           effortsSet.add(candidate.effort);
@@ -501,6 +531,9 @@ export function buildDevinCatalogIndex(input: {
       defaultModelId,
       updatedAt: input.now ?? Date.now(),
     },
+    acpModels: input.acpModels,
+    acpDefaultModel: input.acpDefaultModel,
+    cliModels: cli,
     paseoModels,
     defaultModelId,
     defaultThinkingOptionId,
@@ -515,7 +548,7 @@ export function buildDevinCatalogIndex(input: {
 function toPaseoModel(model: DevinSingleModel): ProviderModel {
   return {
     id: model.id,
-    label: model.label,
+    label: isFreeTier(model.costTier) ? `${model.label}${FREE_MARK}` : model.label,
     description: formatSingleDescription(model),
     contextWindowMaxTokens: model.maxContextTokens,
     thinkingOptions: toThinkingOptions(model.efforts),
@@ -748,7 +781,7 @@ function buildFusionCatalog(input: {
       : preferredDefaultLeadObj.defaultSidekickId;
 
   return {
-    description: "計画は高性能モデル、実装は低コストモデルが担当します",
+    description: "Pairs frontier intelligence with cost-efficient execution",
     defaultLeadId: preferredDefaultLeadObj.id,
     defaultSidekickId: preferredDefaultSidekick,
     leads,

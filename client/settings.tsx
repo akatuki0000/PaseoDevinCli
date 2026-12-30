@@ -2,6 +2,7 @@ import { useRpc, type PluginSurfaceProps } from '@getpaseo/plugin/client';
 import { ExternalLink, ScrollView, SettingsAction, SettingsCard, SettingsRow, SettingsSection, SettingsSelect } from '@getpaseo/plugin/client/ui';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Text } from 'react-native';
+import { QuotaSettings } from './quota.tsx';
 import { cancelRpc, CHANNEL_LABEL, installRpc, loginRpc, rollbackRpc, setChannelRpc, statusRpc, type ChannelId, type CliStatus } from '../shared/contract.ts';
 
 const AUTH = { logged_in: 'ログイン済み', logged_out: '未ログイン', unknown: '確認できません' } as const;
@@ -30,6 +31,7 @@ export function DevinCliSettings({ theme, layout }: PluginSurfaceProps) {
           {s.active ? <SettingsAction label="ログイン" hint={AUTH[s.auth]} actionLabel={s.auth === 'logged_in' ? '再ログイン' : 'ログイン'} disabled={busy} onPress={() => action.mutate(() => login({}))} /> : null}
         </SettingsCard>
       </SettingsSection>
+      <QuotaSettings />
       {op.running ? <SettingsCard><SettingsAction label={RUNNING[op.running]} hint={op.progress ?? undefined} actionLabel="中止" onPress={() => { void cancel({}); }} /></SettingsCard> : null}
       {op.loginUrl ? <ExternalLink href={op.loginUrl}>ブラウザーが開かない場合はこちら</ExternalLink> : null}
       {error ? <Text style={{ ...muted, color: theme.colors.foreground }}>{error.message}</Text> : null}
