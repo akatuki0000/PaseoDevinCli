@@ -60,6 +60,17 @@ test('a request canceled while its CLI starts is not sent, and a failed start is
   const pending = c.send({ type: 'catalog', requestId: 'q1' }); const cancel = c.send({ type: 'request.cancel', requestId: 'q1' }); release(); await Promise.all([pending, cancel]);
   assert.equal(x.sent.filter(([, i]) => i.type === 'catalog').length, 0);
 });
+test('a system prompt Devin cannot receive is warned about once', async () => {
+  const { x, start } = setup({ next: 'n1', stable: 's1' }); const c = await start();
+  const opened = async (id: string, data?: Record<string, string>) => { const i = open(id, data); assert.ok(i.type === 'session.open'); i.config.systemPrompt = 'Plan\nfirst.'; await c.send(i); };
+  const say = (sessionId: string, text: string) => c.send({ type: 'session.prompt', sessionId, prompt: { clientMessageId: 'm', delivery: 'auto', input: { type: 'message', content: [{ type: 'text', text }] } } });
+  const warned = () => x.events.flatMap((e) => (e.type === 'session.notice' ? [e.sessionId] : []));
+  await opened('a'); await say('a', 'do it'); await say('a', 'again');
+  await opened('b'); await say('b', '<system_prompt>\r\nPlan\r\nfirst.\r\n</system_prompt>\r\n\r\ndo it');
+  await opened('c', { sessionId: 'x' }); await say('c', 'do it');
+  await c.send(open('d')); await say('d', 'do it');
+  assert.deepEqual(warned(), ['a']); assert.equal(x.sent.filter(([, i]) => i.type === 'session.prompt').length, 5);
+});
 test('SWE-check shows one model and refuses when Devin runs another', async () => {
   const at = (model: string) => ({ sessionId: 's', request: async () => null, config: { read: async () => ({ model }), set: async () => {} }, catalog: () => ({ models: [], modes: [] }), apply: async () => {} });
   const all = { models: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }], modes: [{ id: 'ask', label: 'Ask' }], defaultModel: 'a' };

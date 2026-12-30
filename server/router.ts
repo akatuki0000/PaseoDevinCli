@@ -22,6 +22,7 @@ const pin = (p: ProviderPersistence, channel: ChannelId): ProviderPersistence =>
 export async function connectRouted(d: RouterDeps): Promise<ProviderConnection> {
   const inner = new Map<string, Promise<ProviderConnection>>();      // by executable; an idle one holds no process
   const sessions = new Map<string, ProviderConnection>();
+  const instructions = new Map<string, string>();                    // new session -> system prompt Devin will not see
   const opening = new Map<string, string>();                         // request -> session, until it is ready
   const waiting = new Set<string>(); const canceled = new Set<string>();
   const listeners = new Set<(e: ProviderEvent) => void>();
@@ -33,7 +34,7 @@ export async function connectRouted(d: RouterDeps): Promise<ProviderConnection> 
     throw new Error(pinned ? `この会話は ${CHANNEL_LABEL[pinned]} 版の Devin CLI で作成されました。設定 > プラグイン > Devin CLI で ${CHANNEL_LABEL[pinned]} を取得してください` : d.notInstalled);
   }
   function emit(channel: ChannelId, from: ProviderConnection, e: ProviderEvent) {
-    if (e.type === 'session.closed' && sessions.get(e.sessionId) === from) sessions.delete(e.sessionId);
+    if (e.type === 'session.closed' && sessions.get(e.sessionId) === from) { sessions.delete(e.sessionId); instructions.delete(e.sessionId); }
     if (e.type === 'request.failed') { const id = opening.get(e.requestId); if (id) sessions.delete(id); }
     if ((e.type === 'request.failed' || e.type === 'session.ready') && e.requestId) opening.delete(e.requestId);
     if ((e.type === 'session.opened' || e.type === 'session.persistence') && e.persistence) e = { ...e, persistence: pin(e.persistence, channel) };
@@ -48,6 +49,19 @@ export async function connectRouted(d: RouterDeps): Promise<ProviderConnection> 
     return made;
   }
 
+  // Devin ignores a system prompt over ACP. Say so once, unless the first message already carries the instructions
+  // (the sidebar puts them there).
+  function warnIfDropped({ sessionId, prompt }: Extract<ProviderInput, { type: 'session.prompt' }>) {
+    const system = instructions.get(sessionId); if (!system || prompt.input.type !== 'message') return;
+    instructions.delete(sessionId);
+    const text = prompt.input.content.map((c) => (c.type === 'text' ? c.text : '')).join('\n').replaceAll('\r\n', '\n');
+    if (text.includes(system.replaceAll('\r\n', '\n'))) return;
+    for (const l of listeners) l({ type: 'session.notice', sessionId, notice: {
+      id: 'devin-cli:system-prompt', severity: 'warning', title: 'プロファイルの指示は Devin に届いていません',
+      description: 'Devin CLI はシステムプロンプトを受け取りません。指示を最初のメッセージに含めるか、DAB のプロバイダーを使ってください。',
+    } });
+  }
+
   // Without the selected channel, conversations of the other one can still be continued.
   const other = (['next', 'stable'] as const).find((c) => d.exe(c));
   const first = await open(d.exe(d.selected()) || !other ? target() : { channel: other, exe: d.exe(other)! });
@@ -60,6 +74,7 @@ export async function connectRouted(d: RouterDeps): Promise<ProviderConnection> 
     }
     if ('sessionId' in input && input.type !== 'session.open') {
       const c = sessions.get(input.sessionId); if (!c) throw new Error(`Unknown session: ${input.sessionId}`);
+      if (input.type === 'session.prompt') warnIfDropped(input);
       return c.send(input);
     }
     const { requestId } = input; waiting.add(requestId);
@@ -68,6 +83,8 @@ export async function connectRouted(d: RouterDeps): Promise<ProviderConnection> 
       if (canceled.has(requestId)) return;
       if (input.type !== 'session.open') return await c.send(input);
       sessions.set(input.sessionId, c); opening.set(requestId, input.sessionId);
+      const system = input.config.systemPrompt?.trim();
+      if (system && !input.persistence) instructions.set(input.sessionId, system); else instructions.delete(input.sessionId);
       try { await c.send(input); } catch (e) { sessions.delete(input.sessionId); opening.delete(requestId); throw e; }
     } finally { waiting.delete(requestId); canceled.delete(requestId); }
   }
@@ -77,7 +94,7 @@ export async function connectRouted(d: RouterDeps): Promise<ProviderConnection> 
     async close() {
       closed = true;
       for (const c of await Promise.allSettled(inner.values())) if (c.status === 'fulfilled') await c.value.close();
-      inner.clear(); sessions.clear(); listeners.clear();
+      inner.clear(); sessions.clear(); instructions.clear(); listeners.clear();
     },
   };
 }
