@@ -7,6 +7,7 @@ import { CODEMAP, codemapTransformer, withCodemap } from './codemap.ts';
 import { createRevertSupport } from './dab/revert.ts';
 import { readBridge, type Bridge } from './dab/route.ts';
 import { createDevinTransformer } from './fusion.ts';
+import { lifecycle, type LifecycleDeps } from './runtime/lifecycle.ts';
 import { cliEnv, compareVersions, databasePath } from './paths.ts';
 import { connectRouted, type RouterDeps, type Target } from './router.ts';
 import { readState } from './state.ts';
@@ -44,7 +45,7 @@ const bridgeTransformer: AcpTransformer = {
 };
 const later = (ms: number) => new Promise<void>((r) => { setTimeout(r, ms).unref(); });
 
-function create(manager: Manager, v: Variant, catalogs: (exe: string) => Catalog, note: (line: string) => void, delivery?: Delivery): ProviderRegistration {
+function create(manager: Manager, v: Variant, catalogs: (exe: string) => Catalog, note: (line: string) => void, delivery?: Delivery, runtime?: LifecycleDeps): ProviderRegistration {
   const acpFor = (transformers: AcpTransformer[]) => runAcpProvider({
     id: v.id, label: v.label, description: v.description, command: ['devin', ...v.args], acpOptions: { startupTimeoutMs: 30_000 }, transformers,
   });
@@ -88,7 +89,9 @@ function create(manager: Manager, v: Variant, catalogs: (exe: string) => Catalog
       const { only } = v; return only ? { ...c, send: (input) => c.send(only.prepare(input)) } : c;
     },
   };
-  return revert ? revert.wrap(registration) : registration;
+  const wrapped = revert ? revert.wrap(registration) : registration;
+  // Rewind keeps what it needs in the running process, so a conversation that offers it keeps its process.
+  return runtime ? lifecycle(wrapped, revert ? { ...runtime, idleMs: () => 0 } : runtime) : wrapped;
 }
 
 const installation = (manager: Manager): ProviderInstallation => ({
@@ -105,18 +108,18 @@ const installation = (manager: Manager): ProviderInstallation => ({
   },
 });
 
-export function createProviders(manager: Manager, note: (line: string) => void = () => {}, delivery?: Delivery) {
+export function createProviders(manager: Manager, note: (line: string) => void = () => {}, delivery?: Delivery, runtime?: LifecycleDeps) {
   const known = new Map<string, Catalog>();
   const catalogs = (exe: string) => { let c = known.get(exe); if (!c) known.set(exe, c = createCatalog(() => listCliModels(exe))); return c; };
   return {
     registrations: [
-      { ...create(manager, { id: DEVIN_PROVIDER_ID, label: 'Devin (CLI)', description: 'Devin CLI over ACP', args: ARGS, bridge: 'with-role' }, catalogs, note, delivery), installation: installation(manager) },
+      { ...create(manager, { id: DEVIN_PROVIDER_ID, label: 'Devin (CLI)', description: 'Devin CLI over ACP', args: ARGS, bridge: 'with-role' }, catalogs, note, delivery, runtime), installation: installation(manager) },
       // Only where the bridge was set up: for everyone else it would be a second name for the same Devin.
       ...(delivery && readBridge(delivery.stateDir)
-        ? [create(manager, { id: DAB_PROVIDER_ID, label: 'Devin (DAB)', description: 'Devin CLI via Devin ACP Bridge (profile delivery)', args: ARGS, bridge: 'always' }, catalogs, note, delivery)]
+        ? [create(manager, { id: DAB_PROVIDER_ID, label: 'Devin (DAB)', description: 'Devin CLI via Devin ACP Bridge (profile delivery)', args: ARGS, bridge: 'always' }, catalogs, note, delivery, runtime)]
         : []),
-      create(manager, { id: SWE_CHECK_PROVIDER_ID, label: 'Devin SWE-check', description: "Devin's code review agent", args: [...ARGS, '--agent-type', 'review', '--model', SWE_CHECK], only: { transformer: sweCheckTransformer, prepare: withSweCheck } }, catalogs, note),
-      create(manager, { id: CODEMAP_PROVIDER_ID, label: 'Devin Codemap', description: "Devin's code map agent", args: [...ARGS, '--agent-type', CODEMAP], only: { transformer: codemapTransformer, prepare: withCodemap } }, catalogs, note),
+      create(manager, { id: SWE_CHECK_PROVIDER_ID, label: 'Devin SWE-check', description: "Devin's code review agent", args: [...ARGS, '--agent-type', 'review', '--model', SWE_CHECK], only: { transformer: sweCheckTransformer, prepare: withSweCheck } }, catalogs, note, undefined, runtime),
+      create(manager, { id: CODEMAP_PROVIDER_ID, label: 'Devin Codemap', description: "Devin's code map agent", args: [...ARGS, '--agent-type', CODEMAP], only: { transformer: codemapTransformer, prepare: withCodemap } }, catalogs, note, undefined, runtime),
     ] satisfies ProviderRegistration[],
     /** For the model picker: the version that a new conversation would use. */
     catalog(refresh?: boolean) { const exe = manager.activeExe(); if (!exe) throw new Error(NOT_INSTALLED); return catalogs(exe).ui(refresh); },

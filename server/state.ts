@@ -19,6 +19,12 @@ const stateSchema = z.object({
   channel: channelId.default('next'),
   /** Asking Devin for the remaining quota sends the CLI's login key to Devin, so it is off until the user turns it on. */
   quota: z.boolean().default(false),
+  /** Minutes an idle conversation keeps its Devin process; 0 keeps it for as long as Paseo does. */
+  releaseIdleMinutes: z.number().int().min(0).default(0),
+  /** Certify instruction delivery again by itself after Devin changed. It spends model turns, so it is off until the user turns it on. */
+  autoRecertify: z.boolean().default(false),
+  /** What the last automatic certification was started for, so that a failing one is not repeated. */
+  autoAttempt: z.string().default(''),
   channels: z.object({ next: channelState.prefault({}), stable: channelState.prefault({}) }).prefault({}),
 });
 export type State = z.infer<typeof stateSchema>;
