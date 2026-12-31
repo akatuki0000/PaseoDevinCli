@@ -20,6 +20,8 @@ const SHELL = /^(bash|sh|zsh|pwsh|powershell|cmd)(\.exe)?$/i;
 const HEAD = 512 * 1024;
 // A log is named for the moment its process started.
 const SAME_START_MS = 120_000;
+// Devin starts its MCP servers with itself, many of them through cmd.exe. They and what they start are no commands.
+const STARTUP_MS = 10_000;
 
 export function logDirs(env: NodeJS.ProcessEnv = process.env): string[] {
   if (env['PASEO_DEVIN_CLI_LOG_DIRS']) return env['PASEO_DEVIN_CLI_LOG_DIRS'].split(';');
@@ -66,7 +68,10 @@ export function createProbe(dirs: () => string[] = logDirs, processes: () => Pro
     verify: verified,
     async commandsSince(holders, since) {
       const rows = await processes();
-      return holders.some((h) => below(rows, h).some((p) => SHELL.test(p.name) && p.born >= since));
+      return holders.some((h) => {
+        const later = rows.filter((p) => p.parent === h.pid && p.born > h.born + STARTUP_MS);
+        return later.some((c) => [c, ...below(rows, c)].some((p) => SHELL.test(p.name) && p.born >= since));
+      });
     },
   };
 }

@@ -76,12 +76,14 @@ test('a process that does not end blocks the conversation until it is gone', asy
 });
 
 test('the process tree and the check that a log still belongs to a Devin process', async () => {
-  const rows = [{ pid: 1, parent: 0, name: 'devin.exe', born: 1000 }, { pid: 2, parent: 1, name: 'cmd.exe', born: 2000 }, { pid: 3, parent: 2, name: 'node.exe', born: 3000 }, { pid: 4, parent: 1, name: 'old.exe', born: 10 }];
-  assert.deepEqual(below(rows, { pid: 1, born: 1000 }).map((p) => p.pid), [2, 3]);
+  const rows = [{ pid: 1, parent: 0, name: 'devin.exe', born: 1000 }, { pid: 2, parent: 1, name: 'cmd.exe', born: 20_000 }, { pid: 3, parent: 2, name: 'node.exe', born: 21_000 }, { pid: 4, parent: 1, name: 'old.exe', born: 10 },
+    // an MCP server started with Devin, which starts a shell of its own much later
+    { pid: 5, parent: 1, name: 'cmd.exe', born: 1500 }, { pid: 6, parent: 5, name: 'cmd.exe', born: 40_000 }];
+  assert.deepEqual(below(rows, { pid: 1, born: 1000 }).map((p) => p.pid), [2, 5, 3, 6]);
   const probe = createProbe(() => [], async () => rows);
   assert.equal((await probe.verify([{ pid: 1, born: 1500 }, { pid: 2, born: 2000 }])).length, 1);
-  assert.equal(await probe.commandsSince([{ pid: 1, born: 1000 }], 1500), true);
-  assert.equal(await probe.commandsSince([{ pid: 1, born: 1000 }], 2500), false);
+  assert.equal(await probe.commandsSince([{ pid: 1, born: 1000 }], 15_000), true);
+  assert.equal(await probe.commandsSince([{ pid: 1, born: 1000 }], 25_000), false, 'what MCP servers start does not count');
 });
 
 test('automatic certification: only when allowed and due, once per situation and day', async () => {
