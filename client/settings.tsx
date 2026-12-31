@@ -4,6 +4,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Text } from 'react-native';
 import { QuotaSettings } from './quota.tsx';
 import { RuntimeSettingsSection } from './runtime.tsx';
+import { Badge, Heading, Notice } from './ui-parts.tsx';
 import { cancelRpc, CHANNEL_LABEL, installRpc, loginRpc, rollbackRpc, setChannelRpc, statusRpc, type ChannelId, type CliStatus } from '../shared/contract.ts';
 
 const AUTH = { logged_in: 'ログイン済み', logged_out: '未ログイン', unknown: '確認できません' } as const;
@@ -21,7 +22,14 @@ export function DevinCliSettings({ theme, layout }: PluginSurfaceProps) {
   const updateHint = s.problem ?? (s.updateAvailable ? `${s.latest} を利用できます` : s.skipped && s.skipped === s.latest ? `${s.skipped} から戻したため、次の版まで更新しません` : '最新です');
   return (
     <ScrollView style={{ flex: 1, backgroundColor: theme.colors.surface0 }} contentContainerStyle={{ padding: layout.compact ? 16 : 24, gap: 16 }}>
-      <SettingsSection title="Devin CLI">
+      <Heading theme={theme} icon="Terminal" title="Devin CLI" detail={CHANNEL_LABEL[s.channel] + (s.active ? ' · ' + s.active : '')}>
+        {!s.active ? <Badge theme={theme} tone="muted" icon="CircleDashed" label="未導入" />
+          : <Badge theme={theme} tone={s.auth === 'logged_in' ? 'success' : s.auth === 'logged_out' ? 'warning' : 'muted'} icon={s.auth === 'logged_in' ? 'CircleCheck' : 'CircleAlert'} label={AUTH[s.auth]} />}
+        {s.problem ? <Badge theme={theme} tone="danger" icon="CircleX" label="要確認" />
+          : s.updateAvailable ? <Badge theme={theme} tone="warning" icon="CircleArrowUp" label={'更新あり ' + s.latest} />
+          : s.active ? <Badge theme={theme} tone="success" icon="CircleCheck" label="最新" /> : null}
+      </Heading>
+      <SettingsSection title="版と認証">
         <SettingsCard>
           <SettingsSelect label="版" hint="認証と会話は NEXT と無印で別々に保存されます" value={s.channel} options={OPTIONS} disabled={busy} onValueChange={(channel) => action.mutate(() => setChannel({ channel }))} />
           <SettingsRow label="使用中" hint={s.root}><Text style={muted}>{s.active ?? '未導入'}</Text></SettingsRow>
@@ -36,7 +44,7 @@ export function DevinCliSettings({ theme, layout }: PluginSurfaceProps) {
       <QuotaSettings />
       {op.running ? <SettingsCard><SettingsAction label={RUNNING[op.running]} hint={op.progress ?? undefined} actionLabel="中止" onPress={() => { void cancel({}); }} /></SettingsCard> : null}
       {op.loginUrl ? <ExternalLink href={op.loginUrl}>ブラウザーが開かない場合はこちら</ExternalLink> : null}
-      {error ? <Text style={{ ...muted, color: theme.colors.foreground }}>{error.message}</Text> : null}
+      {error ? <Notice theme={theme} tone="danger" text={error.message} /> : null}
       {op.log.map((line, i) => <Text key={i} style={muted}>{line}</Text>)}
     </ScrollView>
   );
